@@ -1,0 +1,322 @@
+# Build Warkah's installers from andriyanto/warkah and draft a release of them here.
+#
+# Run it from the Actions tab ("Run workflow"): choose the Warkah branch, tag or commit to build
+# (default: main) and leave "draft" ticked. It builds macOS (universal), Windows (x64, arm64) and
+# Linux (x86_64, aarch64), unsigned, on GitHub's standard runners, and leaves a draft release
+# `Warkah v<version>` with the installers, SHA256SUMS.txt and a "What's Changed" list: the pull
+# requests merged in andriyanto/warkah since the release before. The owner reviews the draft,
+# edits the notes and publishes it; nothing is published from here.
+#
+# It runs only when started by hand. Unticking "draft" builds everything without drafting a
+# release: the way to try a change to this workflow.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Warkah branch, tag or commit to build"
+        type: string
+        default: main
+      draft:
+        description: "Draft a release from the builds"
+        type: boolean
+        default: true
+      since:
+        description: "What's Changed starts after this Warkah commit (empty: the last published release's)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+
+jobs:
+  version:
+    name: Version
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.v.outputs.sha }}
+      version: ${{ steps.v.outputs.version }}
+      date: ${{ steps.v.outputs.date }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - name: Check out Warkah
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: andriyanto/warkah
+          ref: ${{ inputs.ref || 'main' }}
+          path: warkah
+          persist-credentials: false
+
+      # Every job builds this one commit, even if the branch moves while the release runs.
+      - name: Resolve the commit, version and date
+        id: v
+        working-directory: warkah
+        run: |
+          sha=$(git rev-parse HEAD)
+          # The version lives in one place: [workspace.package] version in Warkah's Cargo.toml.
+          version=$(awk '/^\[/ { p = ($0 == "[workspace.package]"); next } p && $1 == "version" { gsub(/[" ]/, "", $3); print $3; exit }' Cargo.toml)
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if [[ ! "$version" =~ $semver ]]; then
+            echo "::error::Warkah's version '$version' is not like 1.2.3 or 1.2.3-rc.1"
+            exit 1
+          fi
+          case "$version" in *-*) pre=true ;; *) pre=false ;; esac
+          {
+            echo "sha=$sha"
+            echo "version=$version"
+            echo "date=$(date -u +%Y-%m-%d)"
+            echo "prerelease=$pre"
+          } >> "$GITHUB_OUTPUT"
+          echo "### Warkah v$version from \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+  macos:
+    name: macOS universal
+    needs: version
+    timeout-minutes: 120
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          sha: ${{ needs.version.outputs.sha }}
+          version: ${{ needs.version.outputs.version }}
+          date: ${{ needs.version.outputs.date }}
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: warkah
+          key: release-macos-universal
+      # No MACOS_SIGN_IDENTITY: package.sh signs ad hoc and does not notarize.
+      - name: Build and package (ad-hoc signature, not notarized)
+        working-directory: warkah
+        run: packaging/macos/package.sh --arch universal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: warkah/dist/release/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: version
+    timeout-minutes: 90
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, target: x86_64-pc-windows-msvc, runner: windows-latest }
+          - { arch: arm64, target: aarch64-pc-windows-msvc, runner: windows-11-arm }
+    env:
+      # WiX v5, as Warkah's packaging/windows/package.ps1 documents.
+      WIX_VERSION: 5.0.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          sha: ${{ needs.version.outputs.sha }}
+          version: ${{ needs.version.outputs.version }}
+          date: ${{ needs.version.outputs.date }}
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: warkah
+          key: release-windows-${{ matrix.arch }}
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version $env:WIX_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "installing wix failed" }
+          wix extension add -g "WixToolset.UI.wixext/$env:WIX_VERSION" "WixToolset.Util.wixext/$env:WIX_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "adding the WiX extensions failed" }
+      - name: Build and package (unsigned)
+        shell: pwsh
+        working-directory: warkah
+        run: ./packaging/windows/package.ps1 -Arch ${{ matrix.arch }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows-${{ matrix.arch }}
+          path: warkah/dist/release/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: version
+    timeout-minutes: 90
+    # Ubuntu 22.04 (glibc 2.35), so the programs also run on newer distributions.
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-22.04, deb: amd64 }
+          - { arch: aarch64, runner: ubuntu-22.04-arm, deb: arm64 }
+    env:
+      # nfpm builds the .deb and .rpm.
+      NFPM_VERSION: 2.47.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          sha: ${{ needs.version.outputs.sha }}
+          version: ${{ needs.version.outputs.version }}
+          date: ${{ needs.version.outputs.date }}
+      - name: Install build and packaging tools
+        env:
+          DEB_ARCH: ${{ matrix.deb }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev \
+            libasound2-dev libfontconfig1-dev libfreetype-dev pkg-config \
+            desktop-file-utils appstream python3-yaml zsync
+          # nfpm from its GitHub release, checked against the release's checksums.
+          base="https://github.com/goreleaser/nfpm/releases/download/v$NFPM_VERSION"
+          deb="nfpm_${NFPM_VERSION}_${DEB_ARCH}.deb"
+          curl --proto '=https' -fsSL --retry 3 -o "$RUNNER_TEMP/$deb" "$base/$deb"
+          curl --proto '=https' -fsSL --retry 3 -o "$RUNNER_TEMP/checksums.txt" "$base/checksums.txt"
+          (cd "$RUNNER_TEMP" && grep " $deb\$" checksums.txt | sha256sum -c -)
+          sudo dpkg -i "$RUNNER_TEMP/$deb"
+          nfpm --version
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: warkah
+          key: release-linux-${{ matrix.arch }}
+      - name: Build and package (AppImage, deb, rpm, tar.gz)
+        working-directory: warkah
+        run: packaging/linux/package.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: warkah/dist/release/*
+          if-no-files-found: error
+
+  draft:
+    name: Draft the release
+    if: inputs.draft
+    needs: [version, macos, windows, linux]
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    # Only this job writes to the repository, and only a draft.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: assets
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: assets
+        run: sha256sum -- * | tee SHA256SUMS.txt
+
+      # "What's Changed", as GitHub writes it for a repository's own tags: one line per pull
+      # request merged in andriyanto/warkah after the commit the release before was built from.
+      # The tags are here and the pull requests there, so GitHub can't write it itself.
+      - name: Write the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE: andriyanto/warkah
+          SHA: ${{ needs.version.outputs.sha }}
+          SINCE: ${{ inputs.since }}
+          # The commit WordKu v2.1.0 was built from: where the first release called Warkah starts.
+          FIRST_SINCE: e70c58569404c6b4c158be50867efe16ecec2649
+        run: |
+          sha40='^[0-9a-f]{40}$'
+          since="$SINCE"
+          if [ -z "$since" ]; then
+            # The last published release here says which commit it was built from.
+            since=$(gh api "repos/$GH_REPO/releases?per_page=30" \
+              --jq '[.[] | select(.draft | not)] | sort_by(.published_at) | last | .body // ""' \
+              | grep -oE "$SOURCE/commit/[0-9a-f]{40}" | head -n 1 | sed 's#.*/##' || true)
+          fi
+          [ -n "$since" ] || since="$FIRST_SINCE"
+          # A branch or tag name given by hand becomes its commit.
+          if [[ ! "$since" =~ $sha40 ]]; then
+            since=$(gh api "repos/$SOURCE/commits/$since" --jq .sha)
+          fi
+          [[ "$since" =~ $sha40 ]] || { echo "::error::could not tell which commit What's Changed starts after"; exit 1; }
+
+          {
+            printf 'Built from [%s@%s](https://github.com/%s/commit/%s).\n\n' "$SOURCE" "${SHA:0:7}" "$SOURCE" "$SHA"
+            echo "## What's Changed"
+          } > notes.md
+          # Merge commits between the two, oldest first: "Merge pull request #N from …".
+          gh api --paginate "repos/$SOURCE/compare/$since...$SHA?per_page=100" --jq '.commits[].commit.message' \
+            | grep -oE '^Merge pull request #[0-9]+' | grep -oE '[0-9]+$' > numbers.txt || true
+          count=0
+          while read -r number; do
+            # The title is someone's text: it goes into the notes as text, never through a shell.
+            gh api "repos/$SOURCE/pulls/$number" \
+              --jq '"* \(.title) by @\(.user.login) in https://github.com/'"$SOURCE"'/pull/\(.number)"' >> notes.md
+            count=$((count + 1))
+          done < numbers.txt
+          if [ "$count" -eq 0 ]; then echo "_No pull request was merged since the release before._" >> notes.md; fi
+          printf '\n\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$SOURCE" "${since:0:7}" "${SHA:0:7}" >> notes.md
+          {
+            echo "### What's Changed: $count pull requests since \`${since:0:7}\`"
+            cat notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update the draft
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          tag="v$VERSION"
+          title="Warkah v$VERSION"
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null); then
+            # A published release is never changed from here: bump Warkah's version instead.
+            if [ "$draft" != "true" ]; then
+              echo "::error::Release $tag is already published. Raise Warkah's version (cargo xtask version set) and run again."
+              exit 1
+            fi
+            # The notes of an existing draft may have been edited by hand, so they are left alone:
+            # this run's list is in the run's summary, to copy from.
+            echo "Updating the draft $tag: its assets are replaced, its notes are kept"
+            gh release view "$tag" --json assets --jq '.assets[].name' | while read -r asset; do
+              gh release delete-asset "$tag" "$asset" --yes
+            done
+            gh release edit "$tag" --draft --title "$title" --prerelease="$PRERELEASE"
+            gh release upload "$tag" --clobber -- *
+          else
+            echo "Creating the draft $tag"
+            pre=()
+            if [ "$PRERELEASE" = true ]; then pre=(--prerelease); fi
+            gh release create "$tag" --draft --title "$title" --notes-file ../notes.md "${pre[@]}" -- *
+          fi
+          {
+            echo "### Draft $title"
+            echo "Review it under Releases, edit the notes and publish it."
+          } >> "$GITHUB_STEP_SUMMARY"
