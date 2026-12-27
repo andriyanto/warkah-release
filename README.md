@@ -5,6 +5,11 @@ Unduhan resmi **Warkah**, aplikasi pengolah kata untuk Windows, macOS, dan Linux
 - **Unduh:** buka [Releases](https://github.com/andriyanto/warkah-release/releases) dan pilih berkas untuk sistem Anda.
 - **Kode sumber, panduan, dan laporan masalah:** [andriyanto/warkah](https://github.com/andriyanto/warkah).
 
+**Unduhan resmi Warkah hanya dari halaman Releases repo ini dan Microsoft Store.** Kode Warkah
+terbuka, jadi pemasang dari tempat lain bisa saja sudah diubah orang. Cocokkan berkas yang Anda
+unduh dengan `SHA256SUMS.txt` di rilisnya; caranya, dan alamat dukungan resmi, ada di
+[README Warkah](https://github.com/andriyanto/warkah#unduhan-dan-dukungan-resmi).
+
 Warkah adalah nama baru WordKu. Versi yang masih bernama WordKu (sampai v2.1.0) ada di
 [andriyanto/wordku-release](https://github.com/andriyanto/wordku-release/releases).
 
