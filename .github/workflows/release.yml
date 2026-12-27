@@ -281,6 +281,20 @@ jobs:
           done < numbers.txt
           if [ "$count" -eq 0 ]; then echo "_No pull request was merged since the release before._" >> notes.md; fi
           printf '\n\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$SOURCE" "${since:0:7}" "${SHA:0:7}" >> notes.md
+          # How to tell these files from a copy someone changed, and where support goes: the
+          # source is open, and the installers are not signed.
+          {
+            echo
+            echo "## Unduhan resmi"
+            echo
+            echo "Unduhan resmi Warkah hanya dari halaman ini dan Microsoft Store. Cocokkan berkas yang Anda unduh dengan \`SHA256SUMS.txt\`:"
+            echo
+            echo "- Windows (PowerShell): \`Get-FileHash .\\<berkas> -Algorithm SHA256\`"
+            echo "- macOS: \`shasum -a 256 <berkas>\`"
+            echo "- Linux: \`sha256sum -c SHA256SUMS.txt --ignore-missing\`"
+            echo
+            echo "Alamat dukungan resmi ada di [README Warkah](https://github.com/$SOURCE#unduhan-dan-dukungan-resmi)."
+          } >> notes.md
           {
             echo "### What's Changed: $count pull requests since \`${since:0:7}\`"
             cat notes.md
