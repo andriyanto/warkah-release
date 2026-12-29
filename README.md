@@ -5,6 +5,10 @@ Unduhan resmi **Warkah**, aplikasi pengolah kata untuk Windows, macOS, dan Linux
 - **Unduh:** buka [Releases](https://github.com/andriyanto/warkah-release/releases) dan pilih berkas untuk sistem Anda.
 - **Kode sumber, panduan, dan laporan masalah:** [andriyanto/warkah](https://github.com/andriyanto/warkah).
 
+<p align="center">
+  <img src="images/warkah.png" alt="Jendela Warkah berwarna hijau sage dengan tab Home terbuka di atas laporan kegiatan berbahasa Indonesia: judul, ringkasan, tabel capaian, dan daftar tindak lanjut." width="100%">
+</p>
+
 ## Sekilas
 
 Warkah membuka dan menyimpan .docx, berjalan luring, tanpa akun dan tanpa telemetri. Selain
@@ -18,7 +22,51 @@ menulis, format, tabel, referensi, tinjauan, dan surat massal, Warkah punya:
   model 4,8 GB); pemasangan otomatisnya saat ini untuk Windows.
 - **Baris perintah dan MCP:** `warkah-cli` mengonversi dan mengolah dokumen tanpa antarmuka.
 
+- **Canvas dan Formula:** kertas milimeter untuk sketsa teknik dengan simbol teknik sipil dan
+  kelistrikan, dan rumus yang dihitung di dalam dokumen.
+
 Rinciannya ada di [README Warkah](https://github.com/andriyanto/warkah#apa-yang-bisa-dilakukan).
+
+### Notulen dari rekaman
+
+Rekaman dipilih atau direkam, ditranskripsikan di komputer Anda, lalu **Create Summary** atau
+**Create Minutes** menulis drafnya ke dokumen. Audio dan transkrip tidak dikirim ke internet.
+
+<p align="center">
+  <img src="images/notulen-offline.png" alt="Dialog Notulen Offline di Warkah: menu samping Upload Audio, Recording, Glossary, dan Engine and Model; di halaman Upload Audio tampak rekaman yang dipilih, pemimpin rapat, transkrip dengan penanda waktu dan angka yang ditandai, serta tombol Create Summary dan Create Minutes." width="100%">
+</p>
+
+### Canvas
+
+Sketsa teknik di atas kertas milimeter: tumpuan, balok, beban, penampang, simbol kelistrikan,
+garis dimensi, dan keterangan gambar bernomor.
+
+<p align="center">
+  <img src="images/canvas.png" alt="Warkah dengan tab Canvas terbuka: kertas milimeter berisi sketsa balok di atas tumpuan sendi A dan rol B, beban merata q = 12 kN/m, dan garis dimensi L = 6 m, dengan keterangan Gambar 1." width="100%">
+</p>
+
+### Formula
+
+Rumus yang dihitung di dalam dokumen: definisikan variabel, tulis rumusnya, dan hasilnya ikut
+berubah saat angkanya diganti.
+
+<p align="center">
+  <img src="images/formula.png" alt="Warkah dengan dua blok Formula: bentang, beban, dan ukuran penampang balok didefinisikan, lalu momen, gaya geser, modulus penampang, dan tegangan lentur dihitung. Panel Formula di kanan mendaftar kedua blok." width="100%">
+</p>
+
+### Dukungan
+
+Warkah gratis. Dukungan sukarela hanya lewat kode QRIS a.n. **DeveloperWarkah** yang tampil di
+**Help ▸ Dukungan**; aplikasi pembayaran menampilkan nama penerima sebelum Anda membayar, dan bila
+namanya lain, batalkan.
+
+<p align="center">
+  <img src="images/dukungan.png" alt="Jendela About Warkah pada tab Dukungan: kode QRIS a.n. DeveloperWarkah, keterangan bahwa 40% dukungan disisihkan untuk pendidikan, tautan Laporan dukungan, dan nomor WhatsApp untuk saran." width="100%">
+</p>
+
+Gambar di halaman ini adalah tampilan Warkah sendiri, digambar dari kodenya dengan dokumen contoh;
+salinannya ada di [`docs/images`](https://github.com/andriyanto/warkah/tree/main/docs/images) repo
+Warkah, dengan pembuat dan lisensinya di `ATTRIBUTION.md` di sana.
 
 ## Berkas mana yang diunduh
 
