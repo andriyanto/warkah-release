@@ -5,6 +5,33 @@ Unduhan resmi **Warkah**, aplikasi pengolah kata untuk Windows, macOS, dan Linux
 - **Unduh:** buka [Releases](https://github.com/andriyanto/warkah-release/releases) dan pilih berkas untuk sistem Anda.
 - **Kode sumber, panduan, dan laporan masalah:** [andriyanto/warkah](https://github.com/andriyanto/warkah).
 
+## Sekilas
+
+Warkah membuka dan menyimpan .docx, berjalan luring, tanpa akun dan tanpa telemetri. Selain
+menulis, format, tabel, referensi, tinjauan, dan surat massal, Warkah punya:
+
+- **AI Agent (opsional):** Claude membantu menulis dan menyunting dokumen yang terbuka, lewat
+  akun Claude atau API key Anda sendiri, dan meminta izin sebelum mengubah dokumen.
+- **Notulen dari rekaman:** rekaman rapat ditranskripsikan di komputer Anda lalu disusun menjadi
+  rangkuman atau draf notulen. **Notulen Offline** mengerjakan semuanya tanpa internet setelah
+  mesinnya dipasang sekali (unduhan sekitar 1,8 GB di Windows x64 atau 0,5 GB di ARM64, ditambah
+  model 4,8 GB); pemasangan otomatisnya saat ini untuk Windows.
+- **Baris perintah dan MCP:** `warkah-cli` mengonversi dan mengolah dokumen tanpa antarmuka.
+
+Rinciannya ada di [README Warkah](https://github.com/andriyanto/warkah#apa-yang-bisa-dilakukan).
+
+## Berkas mana yang diunduh
+
+| Sistem | Berkas |
+|---|---|
+| Windows x64 | `warkah-<ver>-windows-x64.msi` (pemasang) atau `…-windows-x64-portable.zip` |
+| Windows ARM64 (Snapdragon) | `warkah-<ver>-windows-arm64.msi` atau `…-windows-arm64-portable.zip` |
+| macOS (Apple silicon dan Intel) | `warkah-<ver>-macos-universal.dmg` |
+| Linux x86_64 dan aarch64 | `.AppImage`, `.deb`, `.rpm`, atau `.tar.gz` |
+
+Berkas rilis belum ditandatangani (code signing), jadi Windows SmartScreen dan macOS Gatekeeper
+memberi peringatan saat pertama dibuka.
+
 **Unduhan resmi Warkah hanya dari halaman Releases repo ini dan Microsoft Store.** Kode Warkah
 terbuka, jadi pemasang dari tempat lain bisa saja sudah diubah orang. Cocokkan berkas yang Anda
 unduh dengan `SHA256SUMS.txt` di rilisnya; caranya, dan alamat dukungan resmi, ada di
