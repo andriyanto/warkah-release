@@ -276,6 +276,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SOURCE: andriyanto/warkah
           SHA: ${{ needs.version.outputs.sha }}
+          VERSION: ${{ needs.version.outputs.version }}
           SINCE: ${{ inputs.since }}
           # The commit WordKu v2.1.0 was built from: where the first release called Warkah starts.
           FIRST_SINCE: e70c58569404c6b4c158be50867efe16ecec2649
@@ -295,8 +296,16 @@ jobs:
           fi
           [[ "$since" =~ $sha40 ]] || { echo "::error::could not tell which commit What's Changed starts after"; exit 1; }
 
+          # What the owner wants said about this version, from `notes/<version>.md` of this
+          # repository (the branch the workflow runs from), if there is such a file: it goes
+          # above What's Changed, as written.
+          own=""
+          if gh api "repos/$GH_REPO/contents/notes/$VERSION.md?ref=$GITHUB_SHA" -H "Accept: application/vnd.github.raw" > own.md 2>/dev/null; then
+            own=$(cat own.md)
+          fi
           {
             printf 'Built from [%s@%s](https://github.com/%s/commit/%s).\n\n' "$SOURCE" "${SHA:0:7}" "$SOURCE" "$SHA"
+            if [ -n "$own" ]; then printf '%s\n\n' "$own"; fi
             echo "## What's Changed"
           } > notes.md
           # Merge commits between the two, oldest first: "Merge pull request #N from …".
