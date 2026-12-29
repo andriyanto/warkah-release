@@ -102,6 +102,9 @@ disimpan sebagai draf. Tidak ada yang terbit otomatis.
    pull request yang masuk ke `andriyanto/warkah` sejak rilis sebelumnya.
 3. Sunting catatannya bila perlu, lalu terbitkan.
 
+Keterangan khusus untuk satu versi ditulis di `notes/<versi>.md` sebelum workflow dijalankan;
+isinya muncul di atas daftar What's Changed pada draf versi itu (lihat [`notes/`](notes/README.md)).
+
 **Paket Microsoft Store.** Workflow yang sama juga membuat paket untuk Store dari program yang
 sama: dua berkas `.msix` (x64 dan ARM64), tidak ditandatangani karena Store yang menandatanganinya.
 Keduanya tidak masuk ke draf rilis. Ambil dari halaman run workflow, bagian Artifacts:
