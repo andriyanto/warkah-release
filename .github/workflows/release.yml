@@ -7,6 +7,10 @@
 # requests merged in andriyanto/warkah since the release before. The owner reviews the draft,
 # edits the notes and publishes it; nothing is published from here.
 #
+# The Windows jobs also make the Microsoft Store's packages (unsigned .msix, x64 and arm64), as
+# the artifacts `store-windows-x64` and `store-windows-arm64` of the run. They are not part of
+# the draft release: the owner uploads both to one submission in Partner Center.
+#
 # It runs only when started by hand. Unticking "draft" builds everything without drafting a
 # release: the way to try a change to this workflow.
 name: Release
@@ -158,6 +162,32 @@ jobs:
         with:
           name: release-windows-${{ matrix.arch }}
           path: warkah/dist/release/*
+          if-no-files-found: error
+      # The Microsoft Store's package: the same programs, from the portable zip just made, as
+      # Warkah's packaging/msix/package.ps1 does it (makeappx and makepri of the Windows SDK on
+      # the runner). It is not signed: the Store signs it after certification. It goes into a
+      # folder and an artifact of its own, `store-windows-<arch>`, never into the draft release:
+      # the owner uploads it to Partner Center. A failure here is a warning, not a failed
+      # release: the installers above do not depend on it.
+      - name: Package for the Microsoft Store (unsigned)
+        id: store
+        continue-on-error: true
+        shell: pwsh
+        working-directory: warkah
+        run: |
+          $zip = @(Get-ChildItem -Path dist/release -Filter 'warkah-*-windows-${{ matrix.arch }}-portable.zip' -File)
+          if ($zip.Count -ne 1) { throw "expected one portable zip for ${{ matrix.arch }}, found $($zip.Count)" }
+          $env:DIST = Join-Path (Get-Location) 'dist/store'
+          ./packaging/msix/package.ps1 -Portable $zip[0].FullName
+      - name: Say so when the Store package was not made
+        if: steps.store.outcome == 'failure'
+        shell: pwsh
+        run: Write-Output "::warning::The Microsoft Store package for ${{ matrix.arch }} was not made; see the step before this one. The installers are not affected."
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.store.outcome == 'success'
+        with:
+          name: store-windows-${{ matrix.arch }}
+          path: warkah/dist/store/*.msix
           if-no-files-found: error
 
   linux:
